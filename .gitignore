@@ -1,0 +1,12 @@
+/target/
+/local-docs/
+/local-tests/
+AGENTS.md
+.env*
+*.log
+*.db*
+*.har
+*.key
+*.pem
+*.png
+*.webp
