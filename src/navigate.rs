@@ -52,49 +52,16 @@ pub fn unique<'a>(items: &'a [Value], target: &Target) -> Result<&'a str> {
     string(row, "ref")
 }
 
-// Translate printable input to literal US keyboard chords. Never accept chord syntax.
-pub fn keys(text: &str) -> Result<Vec<String>> {
-    if text.is_empty() || text.len() > 48 {
-        return Err("short_ascii_required");
-    }
-    let shifted = "~!@#$%^&*()_+{}|:\"<>?";
-    let base = "`1234567890-=[]\\;',./";
-    text.chars()
-        .map(|c| {
-            Ok(if c == ' ' {
-                "Space".to_owned()
-            } else if c.is_ascii_uppercase() {
-                format!("Shift+{}", c.to_ascii_lowercase())
-            } else if let Some(i) = shifted.find(c) {
-                format!("Shift+{}", base.as_bytes()[i] as char)
-            } else if c.is_ascii_graphic() {
-                c.to_string()
-            } else {
-                return Err("short_ascii_required");
-            })
-        })
-        .collect()
-}
 impl App {
-    pub fn type_keys(&self, field: &str, keys: &[String]) -> Result<()> {
-        if self.1 == Desktop::Human {
-            for key in keys {
-                let switcher = field == "Quick Switcher"
-                    && matches!(rows(&self.web("combo box")?)?,rs if rs.iter().any(|row|row["name"]==field));
-                let current = self.web("focused")?;
-                if !desktop::key_target(&current, field, switcher) {
-                    return Err("focus_changed");
-                }
-                self.chord(key)?;
-            }
-            return Ok(());
+    fn search(&self, word: &str) -> Result<()> {
+        let field = "Quick Switcher";
+        let visible = rows(&self.web("combo box")?)?
+            .iter()
+            .any(|r| r["name"] == field);
+        if !desktop::key_target(&self.web("focused")?, field, visible) {
+            return Err("focus_changed");
         }
-        let mut steps = vec![
-            json!({"action":"web"}),
-            json!({"action":"wait","role":"focused","name":field}),
-        ];
-        steps.extend(keys.iter().map(|k| json!({"action":"shortcut","keys":k})));
-        self.plan(Value::Array(steps))?;
+        self.1.call(&["app", "keys", &self.0], Some(&json!(word)))?;
         Ok(())
     }
     pub fn open(&self, target: Target) -> Result<Value> {
@@ -104,7 +71,7 @@ impl App {
             .max_by_key(|s| s.len())
             .filter(|s| !s.is_empty())
             .ok_or("search_word_required")?;
-        let query = keys(&word[..word.len().min(10)].to_ascii_lowercase())?;
+        let query = word[..word.len().min(32)].to_ascii_lowercase();
         let active = self.web("focused")?;
         if rows(&active)?.iter().any(|r| r["name"] == "Quick Switcher") {
             return Err("close_switcher");
@@ -118,7 +85,7 @@ impl App {
             {"action":"wait","role":"focused","name":"Quick Switcher"}]),
             )?;
         }
-        self.type_keys("Quick Switcher", &query)?;
+        self.search(&query)?;
         sleep(Duration::from_millis(250));
         let page = self.web("list item")?;
         if page["truncated"] == true || page.get("next_offset").is_some() {

@@ -24,10 +24,10 @@ fn match_complete_fields_and_reject_collisions() {
 }
 
 #[test]
-fn shortcuts_are_data_not_arbitrary_chords() {
-    assert_eq!(keys("Hi!").unwrap(), ["Shift+h", "i", "Shift+1"]);
-    for invalid in ["", "a\nb", "\t", "🪶"] {
-        assert!(keys(invalid).is_err());
+fn bulk_message_is_literal_and_bounded() {
+    assert!(message("Hello ☀\nline 2").is_ok());
+    for invalid in ["", "   ", "a\0", "\t", &"a".repeat(2001)] {
+        assert!(message(invalid).is_err());
     }
 }
 

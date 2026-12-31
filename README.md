@@ -8,7 +8,7 @@ Ask your agent to find a conversation and read the last few messages on screen. 
 
 ## Install
 
-Use Bdesk 0.12.0 or later, Rust with Cargo (edition 2024) and the English Discord Flatpak. Inspect the source before enabling. Bdesk plugins execute with your user permissions.
+Use Bdesk 0.13.0 or later, Rust with Cargo (edition 2024) and the English Discord Flatpak. Inspect the source before enabling. Bdesk plugins execute with your user permissions.
 
 ```bash
 git clone https://github.com/StavenCross/bdesk-discord.git
@@ -69,7 +69,7 @@ Search uses the Quick Switcher. Use the complete display name and include the se
 The agent decides whether to send. Take the destination and composer from a fresh `read-draft`. Choose just one action.
 
 * `send-draft` presses Enter in the named focused composer. It sends whatever is present, including any changes since the last read.
-* `send-message` types a short line into an empty composer and compares the result before pressing Enter. It uses US keyboard shortcuts for up to 48 printable ASCII characters. If interrupted, the draft may be partially typed.
+* `send-message` replaces the selected clipboard and pastes up to 2,000 plain characters into an empty composer. Clipboard history may retain the text. Enter requires exact readback. Rich or multiline drafts can be unreadable, so inspect the draft before retrying. For search, the plugin sends the search term as one batch of US keyboard input.
 
 ![Offline simulation after a local send test](docs/images/after.png)
 

@@ -10,7 +10,7 @@ use desktop::{Desktop, human_window};
 mod navigate;
 mod send;
 mod tree;
-use navigate::{Target, keys};
+use navigate::Target;
 #[cfg(test)]
 mod tests;
 type Result<T> = std::result::Result<T, &'static str>;
@@ -29,11 +29,15 @@ impl Desktop {
             .spawn()
             .map_err(|_| "host_unavailable")?;
         if let Some(v) = body {
+            let bytes = match v {
+                Value::String(t) => t.as_bytes().to_vec(),
+                _ => v.to_string().into_bytes(),
+            };
             child
                 .stdin
                 .take()
                 .unwrap()
-                .write_all(v.to_string().as_bytes())
+                .write_all(&bytes)
                 .map_err(|_| "host_write")?;
         }
         let out = child.wait_with_output().map_err(|_| "host_unavailable")?;
@@ -110,7 +114,7 @@ fn run(req: Value) -> Result<Value> {
         Some("send-message") => app.send(
             string(a, "destination")?,
             string(a, "composer")?,
-            string(a, "text")?,
+            message(a["text"].as_str().ok_or("invalid_argument")?)?,
         ),
         _ => Err("unknown_command"),
     }
@@ -126,4 +130,14 @@ fn main() {
             Err(code) => json!({"status":"error","code":code}),
         }
     );
+}
+
+fn message(text: &str) -> Result<&str> {
+    if text.trim().is_empty()
+        || text.chars().count() > 2000
+        || text.chars().any(|c| c.is_control() && c != '\n')
+    {
+        return Err("plain_message_required");
+    }
+    Ok(text)
 }

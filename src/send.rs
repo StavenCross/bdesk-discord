@@ -38,7 +38,6 @@ impl App {
         Ok(json!({"enter_pressed":true,"delivery":"unconfirmed"}))
     }
     pub fn send(&self, title: &str, field: &str, text: &str) -> Result<Value> {
-        let input = keys(text)?;
         let before = self.read_draft()?;
         if before["destination"] != title || before["composer"] != field {
             return Err("check_destination");
@@ -47,10 +46,10 @@ impl App {
             return Err("draft_present");
         }
         self.plan(json!([{"action":"web","role":"entry","name":field},{"action":"focus","target":"previous"}]))?;
-        for chunk in input.chunks(10) {
-            self.target(title, field)?;
-            self.type_keys(field, chunk)?;
-        }
+        self.target(title, field)?;
+        self.1
+            .call(&["app", "paste", &self.0], Some(&json!(text)))
+            .map_err(|_| "inspect_draft")?;
         // Electron can expose the previous text briefly after key dispatch.
         // Poll observations only. Never repeat a key or accept a changed target.
         for attempt in 0..=5 {

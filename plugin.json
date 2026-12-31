@@ -3,7 +3,7 @@
   "desktop":true,
   "timeout_seconds":90,
   "id": "discord",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "apps": ["com.discordapp.Discord"],
   "executable": "bdesk-discord",
   "commands": {
@@ -14,6 +14,6 @@
     "read-thread": {"description":"Read a visible thread by its exact message list name, without the Messages in prefix.", "arguments":{"name":"string","limit":"integer"}},
     "read-draft": {"description":"Return the current destination, composer label and plain draft.", "arguments":{}},
     "send-draft": {"description":"Press Enter once in the named focused composer without comparing text. Inspect the result before retrying.", "arguments":{"destination":"string","composer":"string"}},
-    "send-message": {"description":"Send one short plain line to the exact visible document and composer. Check any uncertain result before retrying.", "arguments":{"destination":"string","composer":"string","text":"string"}}
+    "send-message": {"description":"Replace clipboard and paste up to 2000 plain characters, then send only after exact readback to the exact visible document and composer. Check any uncertain result before retrying.", "arguments":{"destination":"string","composer":"string","text":"string"}}
   }
 }
