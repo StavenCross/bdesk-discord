@@ -117,3 +117,10 @@ fn only_confirm_the_exact_focused_result_in_an_open_switcher() {
         assert!(!navigate::confirm(&changed, &target));
     }
 }
+#[test]
+fn private_enter_requires_a_matched_composer() {
+    let steps = send::enter_steps("Message #garden");
+    assert_eq!(steps[0]["role"], "focused");
+    assert_eq!(steps[1], json!({"action":"read","target":"previous"}));
+    assert_eq!(steps[2]["keys"], "Enter");
+}

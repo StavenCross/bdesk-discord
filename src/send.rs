@@ -29,9 +29,12 @@ impl App {
     }
     pub fn dispatch(&self, title: &str, field: &str) -> Result<Value> {
         self.target(title, field)?;
-        if self.1 == Desktop::Human { self.chord("Enter") }else{
-        self.plan(json!([{"action":"web","role":"focused","name":field},{"action":"shortcut","keys":"Enter"}])).map(|_|())}
-            .map_err(|_|"check_discord_before_retry")?;
+        let result = if self.1 == Desktop::Human {
+            self.chord("Enter")
+        } else {
+            self.plan(enter_steps(field)).map(|_| ())
+        };
+        result.map_err(|_| "check_discord_before_retry")?;
         Ok(json!({"enter_pressed":true,"delivery":"unconfirmed"}))
     }
     pub fn send(&self, title: &str, field: &str, text: &str) -> Result<Value> {
@@ -67,4 +70,13 @@ impl App {
         }
         Err("inspect_draft")
     }
+}
+
+// A successful query can have zero rows. Require a unique previous match before Enter.
+pub(super) fn enter_steps(field: &str) -> Value {
+    json!([
+        {"action":"web","role":"focused","name":field},
+        {"action":"read","target":"previous"},
+        {"action":"shortcut","keys":"Enter"}
+    ])
 }
