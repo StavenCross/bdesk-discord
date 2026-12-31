@@ -1,7 +1,9 @@
 {
   "api": 1,
+  "desktop":true,
+  "timeout_seconds":90,
   "id": "discord",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "apps": ["com.discordapp.Discord"],
   "executable": "bdesk-discord",
   "commands": {

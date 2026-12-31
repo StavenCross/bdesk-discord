@@ -1,9 +1,11 @@
 [package]
 name = "bdesk-discord"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Foreground Discord desktop commands for Bdesk plugin API v1"
 
 [dependencies]
 serde_json = "1"
+serde = "1"
+zbus = "5.19.0"

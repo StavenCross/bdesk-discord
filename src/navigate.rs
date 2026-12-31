@@ -77,6 +77,18 @@ pub fn keys(text: &str) -> Result<Vec<String>> {
 }
 impl App {
     pub fn type_keys(&self, field: &str, keys: &[String]) -> Result<()> {
+        if self.1 == Desktop::Human {
+            for key in keys {
+                let switcher = field == "Quick Switcher"
+                    && matches!(rows(&self.web("combo box")?)?,rs if rs.iter().any(|row|row["name"]==field));
+                let current = self.web("focused")?;
+                if !desktop::key_target(&current, field, switcher) {
+                    return Err("focus_changed");
+                }
+                self.chord(key)?;
+            }
+            return Ok(());
+        }
         let mut steps = vec![
             json!({"action":"web"}),
             json!({"action":"wait","role":"focused","name":field}),
@@ -97,10 +109,15 @@ impl App {
         if rows(&active)?.iter().any(|r| r["name"] == "Quick Switcher") {
             return Err("close_switcher");
         }
-        self.plan(
-            json!([{"action":"web"},{"action":"shortcut","keys":"Ctrl+K"},
+        if self.1 == Desktop::Human {
+            self.chord("Ctrl+K")?;
+            self.plan(json!([{"action":"web"},{"action":"wait","role":"focused","name":"Quick Switcher"}]))?;
+        } else {
+            self.plan(
+                json!([{"action":"web"},{"action":"shortcut","keys":"Ctrl+K"},
             {"action":"wait","role":"focused","name":"Quick Switcher"}]),
-        )?;
+            )?;
+        }
         self.type_keys("Quick Switcher", &query)?;
         sleep(Duration::from_millis(250));
         let page = self.web("list item")?;
@@ -108,10 +125,32 @@ impl App {
             return Err("partial_results");
         }
         let item = unique(rows(&page)?, &target)?;
-        call(&["app", "click", item], None)?;
+        self.1.call(
+            &[
+                "app",
+                if self.1 == Desktop::Human {
+                    "choose"
+                } else {
+                    "click"
+                },
+                item,
+            ],
+            None,
+        )?;
+        if self.1 == Desktop::Human {
+            sleep(Duration::from_millis(160));
+            let boxes = self.web("combo box")?;
+            if rows(&boxes)?.iter().any(|r| r["name"] == "Quick Switcher") {
+                let current = self.web("focused")?;
+                if !matches!(rows(&current)?, [row] if confirm(row,&target)) {
+                    return Err("verify_open_window");
+                }
+                self.chord("Enter")?;
+            }
+        }
         for _ in 0..5 {
             sleep(Duration::from_millis(180));
-            let (_, title) = self.document()?;
+            let title = self.document()?;
             if target.arrived(&title)
                 && rows(&self.web("focused")?)?
                     .iter()
@@ -122,4 +161,12 @@ impl App {
         }
         Err("verify_open_window")
     }
+}
+
+pub fn confirm(row: &Value, target: &Target) -> bool {
+    row["role"] == "list item"
+        && row["focused"] == true
+        && row["name_truncated"] != true
+        && row["enabled"] != false
+        && row["name"].as_str().is_some_and(|s| target.matches(s))
 }

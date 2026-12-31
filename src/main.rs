@@ -1,62 +1,72 @@
-//! One API v1 call on the caller's existing Agent Desktop checkout.
+//! One API v1 call on the caller's selected desktop checkout.
 use serde_json::{Value, json};
 use std::{
     env,
     io::{self, Read, Write},
     process::{Command, Stdio},
 };
-mod messages;
+mod desktop;
+use desktop::{Desktop, human_window};
 mod navigate;
 mod send;
+mod tree;
 use navigate::{Target, keys};
 #[cfg(test)]
 mod tests;
 type Result<T> = std::result::Result<T, &'static str>;
 
-fn call(args: &[&str], body: Option<&Value>) -> Result<Value> {
-    let mut child = Command::new(env::var_os("BDESK_BIN").ok_or("host_required")?)
-        .arg("private")
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| "host_unavailable")?;
-    if let Some(v) = body {
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(v.to_string().as_bytes())
-            .map_err(|_| "host_write")?;
+impl Desktop {
+    fn call(self, args: &[&str], body: Option<&Value>) -> Result<Value> {
+        let mut child = Command::new(env::var_os("BDESK_BIN").ok_or("host_required")?)
+            .arg(match self {
+                Self::Agent => "private",
+                Self::Human => "personal",
+            })
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| "host_unavailable")?;
+        if let Some(v) = body {
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(v.to_string().as_bytes())
+                .map_err(|_| "host_write")?;
+        }
+        let out = child.wait_with_output().map_err(|_| "host_unavailable")?;
+        let mut reply: Value = serde_json::from_slice(&out.stdout).map_err(|_| "invalid_reply")?;
+        if !out.status.success() || reply["status"] != "verified" {
+            return Err(match reply["code"].as_str() {
+                Some("stale_checkout" | "not_owner" | "session_required") => "checkout_required",
+                Some("human_control" | "stopped" | "handoff") => "operator_changed",
+                Some("application_not_focused" | "window_changed") => "focus_changed",
+                _ => "inspect_desktop",
+            });
+        }
+        Ok(reply["data"].take())
     }
-    let out = child.wait_with_output().map_err(|_| "host_unavailable")?;
-    let mut reply: Value = serde_json::from_slice(&out.stdout).map_err(|_| "invalid_reply")?;
-    if !out.status.success() || reply["status"] != "verified" {
-        return Err(match reply["code"].as_str() {
-            Some("stale_checkout" | "not_owner" | "session_required") => "checkout_required",
-            Some("human_control" | "stopped" | "handoff") => "operator_changed",
-            Some("application_not_focused" | "window_changed") => "focus_changed",
-            _ => "inspect_desktop",
-        });
-    }
-    Ok(reply["data"].take())
 }
-
-struct App(String);
+struct App(String, Desktop);
 impl App {
-    fn current() -> Result<Self> {
-        let data = call(&["app", "list", "owned"], None)?;
+    fn current(desktop: Desktop) -> Result<Self> {
+        if desktop == Desktop::Human {
+            let data = desktop.call(&["app", "find", "Discord"], None)?;
+            return Ok(Self(human_window(&data)?.into(), desktop));
+        }
+        let data = desktop.call(&["app", "list", "owned"], None)?;
         let row = data["apps"]
             .as_array()
             .ok_or("checkout_required")?
             .iter()
             .find(|r| r["name"] == "com.discordapp.Discord" && r["focused"] == true)
             .ok_or("focus_discord")?;
-        Ok(Self(string(row, "app")?.into()))
+        Ok(Self(string(row, "app")?.into(), desktop))
     }
     fn plan(&self, steps: Value) -> Result<Value> {
-        let mut data = call(&["app", "plan", &self.0], Some(&steps))?;
+        let mut data = self.1.call(&["app", "plan", &self.0], Some(&steps))?;
         Ok(data["last"].take())
     }
     fn web(&self, role: &str) -> Result<Value> {
@@ -79,7 +89,9 @@ fn run(req: Value) -> Result<Value> {
         return Err("unsupported_api");
     }
     let a = &req["arguments"];
-    let app = App::current()?;
+    let app = App::current(Desktop::parse(
+        &env::var("BDESK_DESKTOP").map_err(|_| "desktop_required")?,
+    )?)?;
     let name = || string(a, "name");
     let limit = || {
         a["limit"]
