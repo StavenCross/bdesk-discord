@@ -81,6 +81,10 @@ Both images show an emulated interface with fictional messages. The examples cor
 
 Pipe that object to `bdesk plugin discord send-message`. For `send-draft`, omit text. Keep the conversation still during input. A check and a keypress are separate desktop operations. An Enter keypress cannot confirm delivery. Check the conversation before any retry, especially after a timeout. Release your checkout with `bdesk private release` or `bdesk personal release` on the corresponding desktop.
 
+## Contributing
+
+We welcome contributions! Found a bug, spotted a confusing example or have an idea for a new command? See the [contributing guide](CONTRIBUTING.md) for how to report it, test changes offline and submit a pull request.
+
 ## Remove
 
 Run `bdesk plugin disable discord` and remove only the plugin directory created above. For updates disable before replacing files and enable the reviewed version again.
