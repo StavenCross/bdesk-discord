@@ -10,3 +10,5 @@ AGENTS.md
 *.pem
 *.png
 *.webp
+
+!docs/images/*.png

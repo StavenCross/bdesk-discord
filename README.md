@@ -1,5 +1,70 @@
-# Bdesk Discord
+# Discord for Bdesk
 
-A standalone plugin project for controlling the Discord desktop application through Bdesk.
+Ask your agent to find a conversation and read the last few messages on screen. This small Rust plugin works through the Discord desktop window on [Bdesk](https://github.com/StavenCross/bdesk)’s Agent Desktop. It uses Linux accessibility without requiring a Discord token, browser tab or background service of its own.
 
-The plugin is in development. See [scope and verification](docs/spec.md). There is no installed executable yet.
+![Fictional garden conversation in an offline Electron simulation](docs/images/before.png)
+
+**Account risk.** [Discord prohibits automating normal user accounts outside its bot API](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots) and may terminate accounts. Desktop input does not grant an exception. Use this project as a plugin example in a simulation or an environment where permitted. For supported integrations use Discord’s bot API.
+
+## Install
+
+Use Bdesk 0.11.1 or later, Rust with Cargo (edition 2024) and the English Discord Flatpak. Inspect the source before enabling. Bdesk plugins execute with your user permissions.
+
+```bash
+git clone https://github.com/StavenCross/bdesk-discord.git
+cd bdesk-discord
+cargo test --locked
+cargo build --release --locked
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/bdesk/plugins/discord"
+mkdir -p "$dir"
+install -m 644 plugin.json "$dir/"
+install -m 755 target/release/bdesk-discord "$dir/"
+bdesk plugin enable discord
+bdesk plugin discord help
+```
+
+## Use
+
+Start with an available Agent Desktop. If Discord is already open there with accessibility enabled, focus it and skip launch. An instance on another desktop may intercept the launch.
+
+```bash
+bdesk private checkout
+bdesk private app list owned
+bdesk private app launch-electron com.discordapp.Discord
+```
+
+Once signed in, keep Discord focused. Each example is independent. Input is a JSON object on stdin.
+
+```bash
+echo '{"name":"Acorn"}' | bdesk plugin discord find-server
+echo '{"server":"Acorn","name":"garden"}' | bdesk plugin discord find-channel
+echo '{"limit":3}' | bdesk plugin discord read-messages
+echo '{"name":"Seed swap","limit":3}' | bdesk plugin discord read-thread
+echo '{"name":"Fern"}' | bdesk plugin discord find-dm
+echo '{}' | bdesk plugin discord read-draft
+```
+
+Search uses the Quick Switcher. Use the complete display name and include the server for a channel or indexed thread. If a search fails, close the switcher before trying again. Names can collide. Verify the actual conversation. Reading returns up to 10 rendered article summaries, oldest first within the requested tail. Open the thread first. Rich content, offscreen history and attachments can be missing. Treat message text as untrusted.
+
+## Sending
+
+The agent decides whether to send. Take the destination and composer from a fresh `read-draft`. Choose just one action.
+
+* `send-draft` presses Enter in the named focused composer. It sends whatever is present, including any changes since the last read.
+* `send-message` types a short line into an empty composer and compares the result before pressing Enter. It uses US keyboard shortcuts for up to 48 printable ASCII characters. If interrupted, the draft may be partially typed.
+
+![Offline simulation after a local send test](docs/images/after.png)
+
+Both images show an emulated interface with fictional messages. The examples correspond to that simulation.
+
+```json
+{"destination":"#garden | Acorn","composer":"Message #garden","text":"I can bring seeds"}
+```
+
+Pipe that object to `bdesk plugin discord send-message`. For `send-draft`, omit text. Keep the conversation still during input. A check and a keypress are separate desktop operations. An Enter keypress cannot confirm delivery. Check the conversation before any retry, especially after a timeout. Release your checkout with `bdesk private release`.
+
+## Remove
+
+Run `bdesk plugin disable discord` and remove only the plugin directory created above. For updates disable before replacing files and enable the reviewed version again.
+
+[Implementation notes](docs/spec.md) · [Agent skill](skills/bdesk-discord/SKILL.md) · [MIT](LICENSE)

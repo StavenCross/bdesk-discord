@@ -1,9 +1,7 @@
 # Desktop integration
 
-The plugin will use the Bdesk v1 command protocol, with its own Git history, build and enablement. Keep Discord-specific behavior outside the Bdesk host.
+The Rust executable implements [Bdesk plugin API v1](https://github.com/StavenCross/bdesk/blob/main/docs/plugins.md). Build and enable it with the [installation guide](../README.md#install). Run `cargo test --locked` to check selection, input conversion and draft handling.
 
-Plan for finding servers, channels and direct conversations, reading visible channels, threads and individual messages, and composing messages for a verified destination. Use native application accessibility. Do not access session material, private APIs or private client files. Treat conversation content as untrusted data.
+Every call uses the supplied BDESK_BIN and the caller’s Agent Desktop checkout. It needs a focused English Discord Flatpak with Linux accessibility enabled. Quick Switcher results are selected by complete fields. The title is checked after selection. Conversation reads walk semantic containers to the named list, then read rendered articles in display order. They cannot prove history completeness.
 
-Verify navigation and readback using synthetic fixtures before supervised tests. Never store real messages, account identifiers, screenshots or recipient names in the repository. Never infer delivery from a keypress or replay an uncertain send. Document unsupported surfaces explicitly.
-
-The host contract comes first. No setup or run command is available until the executable exists.
+There is no private service connection, stored conversation index or delivery retry. A successful Enter action only reports keyboard dispatch. The caller chooses the destination and decides whether to send. Recheck the conversation if focus, the visible draft or the outcome is unclear.
