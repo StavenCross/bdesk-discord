@@ -52,37 +52,16 @@ pub fn unique<'a>(items: &'a [Value], target: &Target) -> Result<&'a str> {
     string(row, "ref")
 }
 
-// Translate printable input to literal US keyboard chords. Never accept chord syntax.
-pub fn keys(text: &str) -> Result<Vec<String>> {
-    if text.is_empty() || text.len() > 48 {
-        return Err("short_ascii_required");
-    }
-    let shifted = "~!@#$%^&*()_+{}|:\"<>?";
-    let base = "`1234567890-=[]\\;',./";
-    text.chars()
-        .map(|c| {
-            Ok(if c == ' ' {
-                "Space".to_owned()
-            } else if c.is_ascii_uppercase() {
-                format!("Shift+{}", c.to_ascii_lowercase())
-            } else if let Some(i) = shifted.find(c) {
-                format!("Shift+{}", base.as_bytes()[i] as char)
-            } else if c.is_ascii_graphic() {
-                c.to_string()
-            } else {
-                return Err("short_ascii_required");
-            })
-        })
-        .collect()
-}
 impl App {
-    pub fn type_keys(&self, field: &str, keys: &[String]) -> Result<()> {
-        let mut steps = vec![
-            json!({"action":"web"}),
-            json!({"action":"wait","role":"focused","name":field}),
-        ];
-        steps.extend(keys.iter().map(|k| json!({"action":"shortcut","keys":k})));
-        self.plan(Value::Array(steps))?;
+    fn search(&self, word: &str) -> Result<()> {
+        let field = "Quick Switcher";
+        let visible = rows(&self.web("combo box")?)?
+            .iter()
+            .any(|r| r["name"] == field);
+        if !desktop::key_target(&self.web("focused")?, field, visible) {
+            return Err("focus_changed");
+        }
+        self.1.call(&["app", "keys", &self.0], Some(&json!(word)))?;
         Ok(())
     }
     pub fn open(&self, target: Target) -> Result<Value> {
@@ -92,26 +71,53 @@ impl App {
             .max_by_key(|s| s.len())
             .filter(|s| !s.is_empty())
             .ok_or("search_word_required")?;
-        let query = keys(&word[..word.len().min(10)].to_ascii_lowercase())?;
+        let query = word[..word.len().min(32)].to_ascii_lowercase();
         let active = self.web("focused")?;
         if rows(&active)?.iter().any(|r| r["name"] == "Quick Switcher") {
             return Err("close_switcher");
         }
-        self.plan(
-            json!([{"action":"web"},{"action":"shortcut","keys":"Ctrl+K"},
+        if self.1 == Desktop::Human {
+            self.chord("Ctrl+K")?;
+            self.plan(json!([{"action":"web"},{"action":"wait","role":"focused","name":"Quick Switcher"}]))?;
+        } else {
+            self.plan(
+                json!([{"action":"web"},{"action":"shortcut","keys":"Ctrl+K"},
             {"action":"wait","role":"focused","name":"Quick Switcher"}]),
-        )?;
-        self.type_keys("Quick Switcher", &query)?;
+            )?;
+        }
+        self.search(&query)?;
         sleep(Duration::from_millis(250));
         let page = self.web("list item")?;
         if page["truncated"] == true || page.get("next_offset").is_some() {
             return Err("partial_results");
         }
         let item = unique(rows(&page)?, &target)?;
-        call(&["app", "click", item], None)?;
+        self.1.call(
+            &[
+                "app",
+                if self.1 == Desktop::Human {
+                    "choose"
+                } else {
+                    "click"
+                },
+                item,
+            ],
+            None,
+        )?;
+        if self.1 == Desktop::Human {
+            sleep(Duration::from_millis(160));
+            let boxes = self.web("combo box")?;
+            if rows(&boxes)?.iter().any(|r| r["name"] == "Quick Switcher") {
+                let current = self.web("focused")?;
+                if !matches!(rows(&current)?, [row] if confirm(row,&target)) {
+                    return Err("verify_open_window");
+                }
+                self.chord("Enter")?;
+            }
+        }
         for _ in 0..5 {
             sleep(Duration::from_millis(180));
-            let (_, title) = self.document()?;
+            let title = self.document()?;
             if target.arrived(&title)
                 && rows(&self.web("focused")?)?
                     .iter()
@@ -122,4 +128,12 @@ impl App {
         }
         Err("verify_open_window")
     }
+}
+
+pub fn confirm(row: &Value, target: &Target) -> bool {
+    row["role"] == "list item"
+        && row["focused"] == true
+        && row["name_truncated"] != true
+        && row["enabled"] != false
+        && row["name"].as_str().is_some_and(|s| target.matches(s))
 }

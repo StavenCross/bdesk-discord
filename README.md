@@ -1,6 +1,6 @@
 # Discord for Bdesk
 
-Ask your agent to find a conversation and read the last few messages on screen. This small Rust plugin works through the Discord desktop window on [Bdesk](https://github.com/StavenCross/bdesk)’s Agent Desktop. It uses Linux accessibility without requiring a Discord token, browser tab or background service of its own.
+Ask your agent to find a conversation and read the last few messages on screen. This small Rust plugin works through the Discord desktop window on either [Bdesk](https://github.com/StavenCross/bdesk) desktop. It uses Linux accessibility without requiring a Discord token, browser tab or background service of its own.
 
 ![Fictional garden conversation in an offline Electron simulation](docs/images/before.png)
 
@@ -8,7 +8,7 @@ Ask your agent to find a conversation and read the last few messages on screen. 
 
 ## Install
 
-Use Bdesk 0.11.1 or later, Rust with Cargo (edition 2024) and the English Discord Flatpak. Inspect the source before enabling. Bdesk plugins execute with your user permissions.
+Use Bdesk 0.13.0 or later, Rust with Cargo (edition 2024) and the English Discord Flatpak. Inspect the source before enabling. Bdesk plugins execute with your user permissions.
 
 ```bash
 git clone https://github.com/StavenCross/bdesk-discord.git
@@ -23,7 +23,25 @@ bdesk plugin enable discord
 bdesk plugin discord help
 ```
 
-## Use
+## Choose a desktop
+
+Use `bdesk private plugin discord COMMAND` or the shorter `bdesk plugin discord COMMAND` on the Agent Desktop. Use `bdesk personal plugin discord COMMAND` on the Human Desktop. For MCP set `desktop` alongside `arguments` in `plugin_call`. The host selects one desktop per invocation. A failure never changes desktops.
+
+
+### Human Desktop
+
+Use an existing Discord Flatpak window on the primary monitor. Keep one Discord window visible and focused. This uses the real keyboard and can interrupt typing. If Discord has no accessible controls, save work, quit Discord and use `bdesk personal app launch-electron com.discordapp.Discord` after checkout. KDE may request remote control permission.
+
+```bash
+bdesk personal checkout
+echo '{"limit":3}' | bdesk personal plugin discord read-messages
+echo '{}' | bdesk personal plugin discord read-draft
+bdesk personal release
+```
+
+The window class must be Discord or com.discordapp.Discord. When Electron omits its active flag, keyboard input requires independently verified XWayland focus. On native Wayland, reads may still work without input.
+
+### Agent Desktop
 
 Start with an available Agent Desktop. If Discord is already open there with accessibility enabled, focus it and skip launch. An instance on another desktop may intercept the launch.
 
@@ -51,7 +69,7 @@ Search uses the Quick Switcher. Use the complete display name and include the se
 The agent decides whether to send. Take the destination and composer from a fresh `read-draft`. Choose just one action.
 
 * `send-draft` presses Enter in the named focused composer. It sends whatever is present, including any changes since the last read.
-* `send-message` types a short line into an empty composer and compares the result before pressing Enter. It uses US keyboard shortcuts for up to 48 printable ASCII characters. If interrupted, the draft may be partially typed.
+* `send-message` replaces the selected clipboard and pastes up to 2,000 plain characters into an empty composer. Clipboard history may retain the text. Enter requires exact readback. Rich or multiline drafts can be unreadable, so inspect the draft before retrying. For search, the plugin sends the search term as one batch of US keyboard input.
 
 ![Offline simulation after a local send test](docs/images/after.png)
 
@@ -61,7 +79,7 @@ Both images show an emulated interface with fictional messages. The examples cor
 {"destination":"#garden | Acorn","composer":"Message #garden","text":"I can bring seeds"}
 ```
 
-Pipe that object to `bdesk plugin discord send-message`. For `send-draft`, omit text. Keep the conversation still during input. A check and a keypress are separate desktop operations. An Enter keypress cannot confirm delivery. Check the conversation before any retry, especially after a timeout. Release your checkout with `bdesk private release`.
+Pipe that object to `bdesk plugin discord send-message`. For `send-draft`, omit text. Keep the conversation still during input. A check and a keypress are separate desktop operations. An Enter keypress cannot confirm delivery. Check the conversation before any retry, especially after a timeout. Release your checkout with `bdesk private release` or `bdesk personal release` on the corresponding desktop.
 
 ## Remove
 
